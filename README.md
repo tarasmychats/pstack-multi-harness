@@ -107,7 +107,7 @@ The build fails closed. A Cursor name no harness has mapped, a patch whose upstr
 ## Checking that skills really load
 
 ```sh
-node --test test/                    # compiler, install, and observer tests. Free.
+node --test test/*.test.mjs          # compiler, install, and observer tests. Free.
 node bin/pstack.mjs check            # render every harness in memory and report problems. Free.
 node bin/pstack.mjs e2e --repo ~/code/some-repo
 node bin/pstack.mjs e2e --repo ~/code/some-repo --harness codex --scenario how --question "how does checkout work?"

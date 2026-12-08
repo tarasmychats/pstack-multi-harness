@@ -8,11 +8,14 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
       # No dependencies to install. `check` renders every harness in memory and fails on any problem.
-      - run: node --test test/
+      - run: node --test test/*.test.mjs
       - run: node bin/pstack.mjs check
