@@ -20,7 +20,6 @@ export default {
     resume: `${T3} for a \`delegate_task\` child, start a fresh one with the original brief, later directives, and the prior report and branch.`,
     modelSlugs: `${T3} a seat written \`provider/model/effort\` runs as a \`delegate_task\` child on that provider, as the roles file shows.`,
     cursorProject: `${T3} the thread that received \`/poteto-mode\` is the coordinator and its workers are \`delegate_task\` children. A long, separate stream of work with its own PR series is a top-level thread from \`t3_thread_launch\`.`,
-    prTool: `${T3} use \`pull_request_create\` (ready for review, never draft), \`pull_request_update\`, and \`pull_request_read\`.`,
     watchPr: `${T3} prefer \`watch_pull_request\` to the \`watch-pr\` script. It wakes you on failed checks, new comments, and conflicts. Read CI with \`ci_logs\` and rerun with \`ci_rerun\`. A wake never authorizes a merge.`,
     bugbot: `${T3} answer a review thread with \`pull_request_respond\`.`,
     loop: `${T3} for a loop that must outlive this turn, use \`schedule_task\` with an interval and a prompt that reruns the check, and delete it when done. Create a schedule only when the operator asked for an unattended run.`,

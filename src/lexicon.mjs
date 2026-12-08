@@ -18,7 +18,6 @@ export const LEXICON = [
   { id: "environment", label: '`environment: "cloud"`', detect: /environment: "(cloud|local)"|cloud_base_branch/ },
   { id: "background", label: "`run_in_background`", detect: /run_in_background/ },
   { id: "resume", label: "`resume`", detect: /`resume`|\b[Rr]esume (an existing|one|a) subagent|resume one only/ },
-  { id: "fileAttachments", label: "`file_attachments`", detect: /file_attachments/ },
   { id: "askQuestion", label: "`AskQuestion`", detect: /AskQuestion/ },
   { id: "todolist", label: "todolist", detect: /\btodo ?list\b/i },
   {
@@ -34,7 +33,6 @@ export const LEXICON = [
   { id: "bugbot", label: "Bugbot", detect: /Bugbot/ },
   { id: "automations", label: "Cursor Automations", detect: /Cursor [Aa]utomation|cursor\.(sh|com)\/automations|SendToUser/ },
   { id: "cloudAgent", label: "cloud agents", detect: /[Cc]loud [Aa]gent/ },
-  { id: "prTool", label: "the built-in PR tool", detect: /built-in PR tool/ },
   { id: "cursorProject", label: "Cursor Projects", detect: /Cursor Project|Project worker/ },
   { id: "loop", label: "`/loop`", detect: /(^|[^\w/])\/loop\b/ },
   { id: "watchPr", label: "`watch-pr`", detect: /watch-pr/ },
@@ -43,8 +41,6 @@ export const LEXICON = [
   { id: "visualize", label: "`/visualize`", detect: /\/visualize\b/ },
   { id: "createSkill", label: "`create-skill`", detect: /`create-skill`/ },
 ];
-
-export const LEXICON_IDS = LEXICON.map((term) => term.id);
 
 export function detectTerms(text) {
   return LEXICON.filter((term) => term.detect.test(text)).map((term) => term.id);
@@ -59,7 +55,6 @@ const KNOWN_CURSOR_PROSE = [
   /Cursor's built-in `create-skill`/,
   /Cursor's (skills docs|docs list Custom Modes|Plan Mode|own skill for the same job)/,
   /Cursor's built-in for authoring/,
-  /Cursor also exposes a models API/,
   /Cursor (names|features|subagents|built-ins)/,
   /Cursor-only feature/,
   /cursor\.com\/docs/,

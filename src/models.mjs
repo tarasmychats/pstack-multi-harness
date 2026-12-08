@@ -1,5 +1,5 @@
-export const SINGLE_ROLES = ["feature, refactoring", "bug-fix", "perf-issue", "hillclimb", "judgment and prose", "swarm workers"];
-export const PANEL_ROLES = ["arena runners", "arena cross-judge pool", "interrogate reviewers"];
+const SINGLE_ROLES = ["feature, refactoring", "bug-fix", "perf-issue", "hillclimb", "judgment and prose", "swarm workers"];
+const PANEL_ROLES = ["arena runners", "arena cross-judge pool", "interrogate reviewers"];
 
 /** A seat on another harness, written the way `delegate_task` takes it. */
 const remoteSeat = (harness) => `${harness.t3.provider}/${harness.panelSeat.model}/${harness.panelSeat.effort}`;

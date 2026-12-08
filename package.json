@@ -11,9 +11,7 @@
   "scripts": {
     "build": "node bin/pstack.mjs build",
     "check": "node bin/pstack.mjs check --plugins",
-    "test": "node --test test/*.test.mjs",
-    "doctor": "node bin/pstack.mjs doctor",
-    "e2e": "node bin/pstack.mjs e2e"
+    "test": "node --test test/*.test.mjs"
   },
   "repository": {
     "type": "git",

@@ -24,7 +24,7 @@ export function makeContext({ harness, orchestrator, config, root, peers, source
  * the file, or with `null`, and then a path is written relative to the file. Neither depends on
  * where the tree is installed, so such a tree can be committed and served by a marketplace.
  */
-export function scoped(ctx, file) {
+function scoped(ctx, file) {
   const anchor = ctx.harness.anchor ? ctx.harness.anchor(file) : ctx.root;
   const relative = anchor === null;
   const to = (target) => (relative ? posix.relative(posix.dirname(file), target) || "." : [anchor, target].filter(Boolean).join("/"));
@@ -102,7 +102,7 @@ function listNames(refs) {
  * The notes block: what this one file needs to run in this harness, and nothing else. It sits in
  * the file the model is already reading, so there is no adapter document to go and find.
  */
-function notesBlock({ path, body, skill, isSkillFile, ctx }) {
+function notesBlock({ body, skill, isSkillFile, ctx }) {
   const { harness, orchestrator } = ctx;
   const rows = [];
   const refs = skillRefs(body, ctx.names, skill?.name);
@@ -164,7 +164,7 @@ function renderMarkdown({ path, source, skill, known, ctx: tree, problems }) {
   if (skill) body = fixLinks(path, body, skill, known, ctx, problems);
   body = rewriteUserCommands(body, ctx.names, ctx.harness.userCommand);
   if (skill?.origin !== "overlay") for (const line of unexplainedCursorMentions(body)) problems.push(`${path}: unmapped mention of Cursor: ${line.trim().slice(0, 140)}`);
-  body = inject(body, notesBlock({ path, body, skill, isSkillFile, ctx }));
+  body = inject(body, notesBlock({ body, skill, isSkillFile, ctx }));
   const head = isSkillFile ? emitFrontmatter(ctx.harness.frontmatter(fields, skill, ctx)) : "";
   return `${head}${head && !body.startsWith("\n") ? "\n" : ""}${body}`;
 }
@@ -203,7 +203,7 @@ export function renderTree(ctx, source) {
     const local = scoped(ctx, `agents/${agent.name}.md`);
     const patched = applyPatches(local.file, body, local, problems);
     const commands = rewriteUserCommands(patched, ctx.names, ctx.harness.userCommand);
-    const noted = inject(commands, notesBlock({ path: local.file, body: commands, isSkillFile: false, ctx: local }));
+    const noted = inject(commands, notesBlock({ body: commands, isSkillFile: false, ctx: local }));
     for (const out of ctx.harness.agentFiles({ name: agent.name, fields, body: noted }, ctx)) files.set(out.path, text(out.text));
   }
 

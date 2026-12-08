@@ -52,7 +52,6 @@ export default {
       "this account has no Cursor cloud agents. Omit `environment`. For a worker that needs its own checkout, create a git worktree with `git worktree add` and tell the worker to work only there. In place of `cloud_base_branch: <b>`, base that worktree on `<b>`.",
     background: null,
     resume: null,
-    fileAttachments: null,
     askQuestion: null,
     todolist: null,
     modelSlugs: (ctx) =>
@@ -65,7 +64,6 @@ export default {
     bugbot: common(TITLE).bugbot,
     automations: common(TITLE).automations,
     cloudAgent: "this account has no Cursor cloud agents. Use a `Task` worker in its own git worktree, which you create with `git worktree add` and name in the brief.",
-    prTool: common(TITLE).prTool,
     cursorProject: "there are no Cursor Projects here. This thread is the coordinator and its workers are `Task` subagents.",
     loop: null,
     watchPr: null,

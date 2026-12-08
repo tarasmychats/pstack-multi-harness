@@ -4,7 +4,7 @@ import { HARNESSES } from "../harnesses/index.mjs";
 import { ORCHESTRATORS } from "../orchestrators/index.mjs";
 import { posix } from "node:path";
 import { buildAll, loadConfig, machinePaths } from "../src/build.mjs";
-import { LEXICON_IDS, detectTerms } from "../src/lexicon.mjs";
+import { LEXICON, detectTerms } from "../src/lexicon.mjs";
 import { panels } from "../src/models.mjs";
 import { rewriteUserCommands, skillRefs } from "../src/refs.mjs";
 import { makeContext, renderTree } from "../src/render.mjs";
@@ -39,7 +39,7 @@ test("user commands are rewritten only for known skills", () => {
 test("every harness maps the whole Cursor vocabulary and renders clean", () => {
   for (const [id, build] of Object.entries(builds)) {
     assert.deepEqual(build.problems, [], `${id} has problems`);
-    assert.deepEqual(Object.keys(HARNESSES[id].dialect).sort(), [...LEXICON_IDS].sort(), `${id} dialect keys`);
+    assert.deepEqual(Object.keys(HARNESSES[id].dialect).sort(), LEXICON.map((term) => term.id).sort(), `${id} dialect keys`);
   }
 });
 

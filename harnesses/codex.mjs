@@ -104,7 +104,6 @@ export default {
     background: "omit it. `spawn_agent` returns at once, and you collect each result with `wait_agent`.",
     resume:
       "send a follow-up with `followup_task` or `send_message` while `list_agents` still shows the agent. Otherwise spawn a fresh agent and paste the earlier result into its brief.",
-    fileAttachments: common(TITLE).fileAttachments,
     askQuestion: "ask in plain text. `request_user_input` works only in Plan mode.",
     todolist: "use `update_plan` when your session lists it. Otherwise keep the list in your reply and update it at each phase.",
     modelSlugs: (ctx) =>
@@ -118,7 +117,6 @@ export default {
     bugbot: common(TITLE).bugbot,
     automations: common(TITLE).automations,
     cloudAgent: "a `spawn_agent` worker in its own git worktree, which you create with `git worktree add` and name in the brief.",
-    prTool: common(TITLE).prTool,
     cursorProject: "there are no Cursor Projects here. This thread is the coordinator and its workers are `spawn_agent` subagents.",
     loop: "run the loop yourself: repeat the check in this turn until it passes or the stop rule fires.",
     watchPr: null,
@@ -239,7 +237,6 @@ export default {
     },
   },
 
-  marketplace: MARKETPLACE,
   repoFiles: (tree) => [
     {
       path: ".agents/plugins/marketplace.json",

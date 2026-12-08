@@ -53,7 +53,7 @@ export default {
    * description shrinks to its first sentence: the trigger phrases upstream wrote are for a model
    * choosing a skill by itself, and these skills are never chosen that way.
    */
-  frontmatter(fields, skill) {
+  frontmatter(fields) {
     let next = withoutCursorKeys(fields);
     if (isSlashOnly(fields)) {
       next = setField(next, "disable-model-invocation");
@@ -74,7 +74,6 @@ export default {
       '`Agent` has no `environment` field. In place of `environment: "cloud"`, pass `isolation: "worktree"` and name the branch or commit the worker checks out. Omit `environment: "local"`. In place of `cloud_base_branch: <b>`, tell the worker to check out `<b>` first.',
     background: "omit it. `Agent` runs in the background by default and you are notified when it finishes.",
     resume: "continue a subagent with `SendMessage` to its id when that tool is listed. Otherwise spawn a fresh agent and paste the earlier result into its brief.",
-    fileAttachments: common(TITLE).fileAttachments,
     askQuestion: "`AskUserQuestion`. When it is not in your tools, ask in plain text.",
     todolist: "use `TodoWrite` or the task tools when your session lists them. Otherwise keep the list in your reply and update it at each phase.",
     modelSlugs: (ctx) =>
@@ -88,7 +87,6 @@ export default {
     bugbot: common(TITLE).bugbot,
     automations: common(TITLE).automations,
     cloudAgent: 'an `Agent` call with `isolation: "worktree"`. Name the branch or commit the worker checks out.',
-    prTool: common(TITLE).prTool,
     cursorProject: "there are no Cursor Projects here. This thread is the coordinator and its workers are subagents.",
     loop: "run the loop yourself: repeat the check in this turn until it passes or the stop rule fires.",
     watchPr: null,
@@ -218,7 +216,6 @@ export default {
     },
   },
 
-  marketplace: MARKETPLACE,
   /** The marketplace file lives at the repo root and points at the rendered tree. */
   repoFiles: (tree) => [
     {

@@ -1,14 +1,12 @@
 import { field, setField } from "../src/util.mjs";
 
 /** Notes that read the same in every harness that is not Cursor. */
-export const skipLine = (title) =>
+const skipLine = (title) =>
   `write one line in your reply, \`Skipped in ${title}: <step>. <reason>.\`, and go on to the next step. Do not stop, ask, or retry. If a later step needs what the skipped step made, leave a placeholder and name it in the line.`;
 
 export const common = (title) => ({
   bugbot: `this repo has Bugbot only if its check or comments appear on the PR. Then its comments are ordinary review threads: triage each on its merits. For a step that starts, waits for, or configures Bugbot on a PR without it, ${skipLine(title)}`,
   automations: `Cursor Automations, routines, and their webhooks do not exist here. For a step that needs one, ${skipLine(title)}`,
-  prTool: "use the forge CLI, such as `gh pr create`.",
-  fileAttachments: "list the file paths in the brief.",
 });
 
 /**

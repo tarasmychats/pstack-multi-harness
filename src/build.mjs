@@ -10,7 +10,7 @@ import { REPO, loadFile, walk } from "./util.mjs";
 /** Trees with this machine's paths in them. Built per machine, ignored by git. */
 export const DIST = "dist";
 /** Portable trees. They are committed, because a marketplace serves what the repository holds. */
-export const PLUGINS = "plugins";
+const PLUGINS = "plugins";
 
 /** Where a harness's tree lives in the repository. A harness that anchors its paths is portable. */
 export const treePath = (harness) => `${harness.anchor ? PLUGINS : DIST}/${harness.id}`;
@@ -22,7 +22,7 @@ export function loadConfig(repo = REPO) {
   return config;
 }
 
-export const enabledHarnesses = (config) =>
+const enabledHarnesses = (config) =>
   Object.entries(config.harnesses)
     .filter(([, settings]) => settings.enabled)
     .map(([id]) => HARNESSES[id]);
