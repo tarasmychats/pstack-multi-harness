@@ -23,7 +23,13 @@ export function panels(config, harnessId) {
   };
 }
 
-/** The file every model-picking step reads. Same role labels and line shape as upstream's rule. */
+/**
+ * The file every model-picking step reads. Same role labels and line shape as upstream's rule.
+ *
+ * The sentence about subagents in a child's task is there because of a measured difference: a Codex
+ * child told to run `teach` read `how` and did its digging itself, and the same child spawned the
+ * subagent `how` asks for once the task carried that sentence.
+ */
 export function modelsFile(ctx) {
   const { config, harness } = ctx;
   const own = config.harnesses[harness.id];
@@ -61,7 +67,7 @@ export function modelsFile(ctx) {
             `- \`${remoteSeat(other)}\` → \`delegate_task\` with \`target: {"providerInstanceId": "${other.t3.provider}", "model": "${other.panelSeat.model}", "options": {"${other.t3.effortOption}": "${other.panelSeat.effort}"}}\`. That child has its own pstack install, and a skill is named to it as \`${ctx.peers[id].userCommand("<name>")}\`.`,
         ),
       "",
-      "Give every seat the same goal. A child starts with only its `task` text, so put the goal, the absolute paths, and the skill to run, in that child's form, in it. If `delegate_task` is not in your tools, drop these seats, run the panel on the remaining seats, and say that the panel was single-vendor.",
+      "Give every seat the same goal. A child starts with only its `task` text, so put the goal, the absolute paths, and the skill to run, in that child's form, in it. T3 Code tells a child to start no subagents unless its task says to, and a child obeys that over the skill. So when the skill you name uses subagents, end the task with this sentence: `The skills you run may start the subagents they ask for.` If `delegate_task` is not in your tools, drop these seats, run the panel on the remaining seats, and say that the panel was single-vendor.",
     );
   }
   return `${lines.join("\n")}\n`;

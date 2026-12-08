@@ -127,6 +127,7 @@ test("a remote seat names the skill in the other harness's own form, not a folde
   const roles = read("claude-code", "pstack-models.md");
   assert.match(roles, /"providerInstanceId": "codex".*a skill is named to it as `\$pstack:<name>`/);
   assert.match(roles, /"providerInstanceId": "cursor".*a skill is named to it as `\/<name>`/);
+  assert.match(roles, /end the task with this sentence: `The skills you run may start the subagents they ask for\.`/, "a T3 Code child starts no subagents unless its task says to");
 });
 
 test("an overlay placeholder no harness defines fails the build", () => {
