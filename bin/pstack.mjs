@@ -2,7 +2,7 @@
 import { join, resolve } from "node:path";
 import { replayScenario, runScenario, scenarioById, scratchClone } from "../e2e/run.mjs";
 import { SCENARIOS } from "../e2e/scenarios.mjs";
-import { DIST, buildAll, drift, writeRepoFiles, writeTree } from "../src/build.mjs";
+import { DIST, buildAll, drift, treePath, writeRepoFiles, writeTree } from "../src/build.mjs";
 import { updateUpstream } from "../src/upstream.mjs";
 import { REPO } from "../src/util.mjs";
 
@@ -33,7 +33,7 @@ function selected(builds) {
 }
 
 /** Where a tree lives, and the folder a link must point into to count as this tool's own. */
-const place = ({ root, ctx }) => ({ root, repo: REPO, names: ctx.names, ownedRoot: join(REPO, DIST) });
+const place = ({ root, ctx, version }) => ({ root, repo: REPO, names: ctx.names, version, ownedRoot: join(REPO, DIST) });
 
 function step({ harness }, verb, run) {
   try {
@@ -57,16 +57,16 @@ const commands = {
     for (const { root, files } of builds) writeTree(root, files);
     writeRepoFiles(builds);
   },
+  /** `--plugins` is the check for a commit: the committed trees must be what the sources render to. */
   check() {
     const builds = buildAll();
     let failed = report(builds);
-    if (args.includes("--dist")) {
-      for (const { harness, root, files } of builds) {
-        const changed = drift(root, files);
-        if (changed.length === 0) continue;
-        failed = true;
-        console.log(`FAIL ${harness.id}: dist is out of date (${changed.length} paths, first: ${changed[0]}). Run: node bin/pstack.mjs build`);
-      }
+    const compared = args.includes("--dist") ? builds : args.includes("--plugins") ? builds.filter((build) => build.portable) : [];
+    for (const { harness, root, files } of compared) {
+      const changed = drift(root, files);
+      if (changed.length === 0) continue;
+      failed = true;
+      console.log(`FAIL ${harness.id}: ${treePath(harness)} is out of date (${changed.length} paths, first: ${changed[0]}). Run: node bin/pstack.mjs build`);
     }
     if (failed) process.exit(1);
   },
@@ -128,7 +128,7 @@ const commands = {
     for (const build of selected(buildAll())) {
       const stale = drift(build.root, build.files).length;
       const status = build.harness.install.status(place(build));
-      const problems = [...build.problems, ...(stale ? [`dist is out of date (${stale} paths). Run: node bin/pstack.mjs install`] : []), ...(status.installed ? [] : ["not installed. Run: node bin/pstack.mjs install"])];
+      const problems = [...build.problems, ...(stale ? [`${treePath(build.harness)} is out of date (${stale} paths). Run: node bin/pstack.mjs install`] : []), ...(status.installed ? [] : ["not installed. Run: node bin/pstack.mjs install"])];
       failed ||= problems.length > 0;
       console.log(`${problems.length ? "FAIL" : "ok  "} ${build.harness.id}: ${status.detail}`);
       for (const problem of problems) console.log(`     ${problem}`);
@@ -151,9 +151,10 @@ const commands = {
       [
         "usage: node bin/pstack.mjs <command>",
         "",
-        "  build                     render dist/<harness> for every enabled harness",
-        "  check [--dist]            render in memory and report problems; --dist also compares with dist/",
-        "  install [--harness id]    build, then register each tree with its harness",
+        "  build                     render every enabled harness: plugins/<id> when its tree is portable, dist/<id> when not",
+        "  check [--plugins|--dist]  render in memory and report problems; --plugins also compares with the committed",
+        "                            trees in plugins/, --dist with every tree on disk",
+        "  install [--harness id]    build, then install each tree into its harness from this clone",
         "  uninstall [--harness id]  remove what install registered",
         "  doctor                    built? current? installed? what else answers to pstack's names?",
         "  update-upstream [ref]     vendor cursor/plugins at ref (default main) and check it compiles",

@@ -1,0 +1,20 @@
+{
+  "name": "pstack-multi-harness",
+  "interface": {
+    "displayName": "pstack multi-harness"
+  },
+  "plugins": [
+    {
+      "name": "pstack",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Coding"
+    }
+  ]
+}

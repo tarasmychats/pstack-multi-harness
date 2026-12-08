@@ -1,15 +1,17 @@
-import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync } from "node:fs";
+import { closeSync, cpSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { events, skillsInText } from "../e2e/run.mjs";
 import { HOME, cli, cliJson, must, strayCopies } from "../src/install.mjs";
-import { REPO, parseFrontmatter, setField, walk } from "../src/util.mjs";
-import { MUST_RUN, basePlaceholders, common, isSlashOnly, pluginManifest, withoutCursorKeys } from "./shared.mjs";
+import { parseFrontmatter, setField, walk } from "../src/util.mjs";
+import { MUST_RUN, SOURCE, basePlaceholders, common, isSlashOnly, pluginManifest, withoutCursorKeys } from "./shared.mjs";
 
 const upstreamFrontmatter = (skill) => parseFrontmatter(skill.files.get("SKILL.md").bytes.toString("utf8")).fields;
 
 const TITLE = "Codex";
 const MARKETPLACE = "pstack-multi-harness";
 const PLUGIN = `pstack@${MARKETPLACE}`;
+/** Where an e2e run puts its copy of the tree, inside the project it asks about. */
+const COPY = ".agents";
 
 const installed = () => (cliJson("codex", ["plugin", "list", "--json"])?.installed ?? []).filter((plugin) => plugin.name === "pstack");
 const hasMarketplace = () => cli("codex", ["plugin", "marketplace", "list"]).out.split("\n").some((line) => line.split(/\s+/)[0] === MARKETPLACE);
@@ -54,7 +56,10 @@ function threadFiles(threadId) {
 /**
  * OpenAI Codex, verified against codex-cli 0.174.0.
  *
- * Codex has no skill tool: a skill is a file the model reads with its shell. It ignores
+ * Codex has no skill tool: a skill is a file the model reads with its shell, and Codex puts
+ * nothing into a skill's text when it loads one. So every path is written relative to the file that
+ * names it. Codex gives the model a skill's own path when the user names the skill, and the model
+ * reads every other file by path, so it always knows the folder a relative path starts from. It ignores
  * `disable-model-invocation`, and its own switch for "only when named" is `agents/openai.yaml`.
  * Subagents come from `spawn_agent`, which takes a model and a reasoning effort but no agent type,
  * so a named subagent is a plain agent whose brief starts by reading that subagent's file.
@@ -70,8 +75,11 @@ export default {
 
   userCommand: (name) => `$pstack:${name}`,
 
+  /** Every file names a path relative to its own folder. */
+  anchor: () => null,
+
   runSkill: (shown, refs, ctx) =>
-    `**Other pstack skills** named below (${shown}) are files at \`${ctx.root}/skills/<name>/SKILL.md\`. Run one by reading that file in full, for example \`cat ${ctx.skillPath(refs[0])}\`, and following it. Never answer from what you assume a skill says. ${MUST_RUN} A subagent runs a skill the same way, so put the path in its brief.`,
+    `**Other pstack skills** named below (${shown}) are files at \`${ctx.skillPath("<name>")}\`. Run one by reading that file in full with your shell, for example \`${ctx.skillPath(refs[0])}\`, and following it. Never answer from what you assume a skill says. ${MUST_RUN} A subagent runs a skill the same way, so put the file's absolute path in its brief.`,
 
   frontmatter: (fields) => setField(withoutCursorKeys(fields), "disable-model-invocation"),
 
@@ -87,9 +95,9 @@ export default {
       "where this text says to spawn, launch, or use a subagent, it explicitly asks for a sub-agent. Call `spawn_agent`, and never do the sub-agent's work yourself in its place, even when your next step waits on the result. Its fresh context is part of the method.",
     generalPurpose: "`spawn_agent` has no agent types. A `generalPurpose` subagent is a plain `spawn_agent` call.",
     potetoAgent: (ctx) =>
-      `there is no agent type here. Spawn with \`spawn_agent\` and make the first line of \`message\`: \`Read ${ctx.agentPath("poteto-agent")} and follow it.\` Pass \`model\` and \`reasoning_effort\` from the role's line in the roles file.`,
+      `there is no agent type here. Spawn with \`spawn_agent\` and make the first line of \`message\`: \`Read ${ctx.inBrief(ctx.agentPath("poteto-agent"))} and follow it.\` Pass \`model\` and \`reasoning_effort\` from the role's line in the roles file.`,
     commentSicko: (ctx) =>
-      `there is no agent type here. Spawn with \`spawn_agent\` and make the first line of \`message\`: \`Read ${ctx.agentPath("comment-sicko")} and follow it.\``,
+      `there is no agent type here. Spawn with \`spawn_agent\` and make the first line of \`message\`: \`Read ${ctx.inBrief(ctx.agentPath("comment-sicko"))} and follow it.\``,
     readonly: '`spawn_agent` has no `readonly` field. Say "do not edit files" in the brief and check `git status` afterward.',
     environment:
       "`spawn_agent` has no `environment` field. For a worker that needs its own checkout, create a git worktree with `git worktree add` and tell the worker to work only there. In place of `cloud_base_branch: <b>`, base that worktree on `<b>`.",
@@ -116,7 +124,7 @@ export default {
     watchPr: null,
     imageGen: "use the `imagegen` skill if your catalog lists it. Otherwise draw with Mermaid, and say that the image step fell back.",
     teamKit: (ctx) =>
-      `\`deslop\`, \`control-ui\`, and \`control-cli\` are bundled with this plugin. Run them like any other pstack skill, by reading \`${ctx.root}/skills/<name>/SKILL.md\`.`,
+      `\`deslop\`, \`control-ui\`, and \`control-cli\` are bundled with this plugin. Run them like any other pstack skill, by reading \`${ctx.skillPath("<name>")}\`.`,
     visualize: "there is no `/visualize` here. Use a charting skill if your catalog lists one, otherwise Mermaid.",
     createSkill: "use the `skill-creator` skill if your catalog lists it. Otherwise write the `SKILL.md` by hand.",
   },
@@ -144,27 +152,33 @@ export default {
     },
   ],
 
-  placeholders: (ctx) => ({ ...basePlaceholders(ctx, REPO), SETUP: "$pstack:setup-pstack", RESTART: "Start a new Codex session." }),
+  placeholders: (ctx) => ({
+    ...basePlaceholders(ctx),
+    RESTART: "Start a new Codex session.",
+    CLONE: `Run \`codex plugin marketplace list\` and find the row named \`${MARKETPLACE}\`. When its root is a folder outside \`~/.codex\`, that folder is the clone. Otherwise this install came straight from GitHub and there is no clone yet: ask the user where to put one, and run \`git clone ${SOURCE}\` there.`,
+  }),
 
   invariants: () => [],
 
   e2e: {
-    /** A copy in the project's skills makes the one entry skill nameable; everything it calls is reached by path. */
+    /**
+     * A copy of the tree as the project's `.agents` folder: Codex finds the skills in
+     * `.agents/skills`, and every relative path between the copied files still holds.
+     */
     invoke({ tree, repo, skill, question }) {
-      const link = join(repo, ".agents/skills", skill);
-      mkdirSync(join(repo, ".agents/skills"), { recursive: true });
-      rmSync(link, { recursive: true, force: true });
-      cpSync(join(tree, "skills", skill), link, { recursive: true });
+      cpSync(tree, join(repo, COPY), { recursive: true });
       return { cmd: "codex", args: ["exec", "--json", "--skip-git-repo-check", "-s", "read-only", "-C", repo, `$${skill} ${question}`] };
     },
     /**
-     * A loaded skill is a shell command that read its SKILL.md from the rendered tree. The event
+     * A loaded skill is a shell command that read its SKILL.md from the tree or from the run's copy of it. The event
      * stream of `codex exec` shows a parent waiting on a subagent but not spawning it, and shows
      * nothing a subagent does, so both are read from Codex's own session files.
      */
     observe(stdout, tree) {
       const loaded = new Set();
       const spawned = new Set();
+      // The run's copy is inside the project, so the model also names it relative to its working folder.
+      const ours = (text) => text.includes(tree) || text.includes(`${COPY}/skills/`);
       let streamed = 0;
       let answer = "";
       let threadId;
@@ -173,7 +187,7 @@ export default {
         const item = event.item ?? {};
         if (event.type !== "item.completed") continue;
         if (item.type === "agent_message") answer = item.text ?? answer;
-        if (item.type === "command_execution" && String(item.command).includes(tree)) for (const name of skillsInText(item.command)) loaded.add(name);
+        if (item.type === "command_execution" && ours(String(item.command))) for (const name of skillsInText(item.command)) loaded.add(name);
         if (item.type === "collab_tool_call" && item.tool === "spawn_agent") streamed += 1;
       }
       for (const file of threadFiles(threadId)) {
@@ -182,7 +196,7 @@ export default {
           const payload = JSON.parse(line).payload ?? {};
           const input = String(payload.arguments ?? payload.input ?? "");
           if (payload.name === "spawn_agent") spawned.add(payload.call_id);
-          else if (input.includes(tree)) for (const name of skillsInText(input)) loaded.add(name);
+          else if (ours(input)) for (const name of skillsInText(input)) loaded.add(name);
         }
       }
       return { loaded, subagents: Math.max(streamed, spawned.size), answer };
@@ -210,10 +224,13 @@ export default {
       }
       return lines;
     },
-    status({ names, ownedRoot }) {
+    status({ names, ownedRoot, version }) {
       const plugins = installed();
       const mine = plugins.find((plugin) => plugin.pluginId === PLUGIN);
       const warnings = plugins.filter((plugin) => plugin.pluginId !== PLUGIN).map((plugin) => `${plugin.pluginId} is installed too. Remove it: codex plugin remove ${plugin.pluginId}`);
+      if (mine && mine.version !== version) {
+        warnings.unshift(`installed is ${mine.version}, and this clone builds ${version}. For an install from GitHub, push and then run: codex plugin marketplace upgrade. To use this clone's tree, run: node bin/pstack.mjs install`);
+      }
       for (const dir of [`${HOME}/.codex/skills`, `${HOME}/.agents/skills`]) {
         const strays = strayCopies(dir, names, ownedRoot);
         if (strays.length) warnings.push(`${dir} holds ${strays.length} skill(s) with pstack names (${strays.slice(0, 4).join(", ")}${strays.length > 4 ? ", …" : ""}). Codex lists them next to the plugin's.`);
@@ -223,7 +240,7 @@ export default {
   },
 
   marketplace: MARKETPLACE,
-  repoFiles: (dist) => [
+  repoFiles: (tree) => [
     {
       path: ".agents/plugins/marketplace.json",
       text: `${JSON.stringify(
@@ -233,7 +250,7 @@ export default {
           plugins: [
             {
               name: "pstack",
-              source: { source: "local", path: `./${dist}/codex` },
+              source: { source: "local", path: `./${tree}` },
               policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" },
               category: "Coding",
             },

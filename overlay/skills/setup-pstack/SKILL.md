@@ -5,16 +5,17 @@ description: Show or change which model pstack uses per role, for every harness,
 
 # Setup pstack
 
-This pstack is compiled per harness by pstack-multi-harness, which lives at `{{REPO}}`. Model roles are one config file for all harnesses, not an always-applied rule. Each harness reads a generated copy of its own roles.
+This pstack is compiled per harness by pstack-multi-harness ({{SOURCE}}). Model roles are not an always-applied rule here. They are one config file for all harnesses, `config/pstack.config.json` in a clone of that repository, and they are compiled into each install. The file {{HARNESS}} reads is a generated copy of its own roles:
 
-- Config, the file you edit: `{{CONFIG}}`
-- Generated roles for {{HARNESS}}, never edited by hand: `{{MODELS}}`
+`{{MODELS}}`
+
+Never edit that file by hand.
 
 ## Steps
 
 ### 1. Show the current roles
 
-Read `{{CONFIG}}` and `{{MODELS}}`. Show the roles for {{HARNESS}} and the three panel lists as one short table. Say which harnesses are enabled and which orchestrator is set.
+Read `{{MODELS}}`. Show the roles for {{HARNESS}} and the three panel lists as one short table. If the user only asked to see the roles, stop here.
 
 ### 2. Find what to change
 
@@ -22,7 +23,13 @@ If the user already named the change, use it. Otherwise ask once what to change:
 
 A budget moves every role's effort on the ladder `xhigh` > `high` > `medium` > `low`. `large` keeps the efforts in the config, `medium` lowers each one step, and `small` lowers each two steps. No role runs above `xhigh`, and an effort at the bottom stays there. Record the chosen label in `budget`.
 
-### 3. Check each new value
+### 3. Find the clone
+
+{{CLONE}}
+
+The config is `config/pstack.config.json` in the clone. It also says which harnesses are enabled and which orchestrator is set.
+
+### 4. Check each new value
 
 Never write a model you have not confirmed this account can run.
 
@@ -39,24 +46,26 @@ Each harness writes a role value its own way, and `roles` uses that form:
 
 `panelSeat` holds the harness's seat on a review or design panel. `local` is the role value used when that harness is the parent. `model` and `effort` are what another harness passes to T3 Code's `delegate_task`, with the provider and option name from that harness's `t3` block. The panel lists are derived: one seat per enabled harness, and the cross-judge pool lists the other harnesses first, because a judge is never from the parent's vendor.
 
-### 4. Edit and re-render
+### 5. Edit and re-render
 
-Edit `{{CONFIG}}`, then run:
+Edit the config, then run this in the clone:
 
 ```
-{{INSTALL}}
+node bin/pstack.mjs install
 ```
 
-It re-renders every enabled harness and registers each one again. If it prints a `FAIL` line, fix what the line names and run it again. Do not edit anything under `dist/`.
+It re-renders every enabled harness and installs each one from the clone. An install that came from GitHub is replaced by the clone's. If it prints a `FAIL` line, fix what the line names and run it again. Never edit anything under `plugins/` or `dist/`: both are generated.
 
-### 5. Confirm
+If the user owns the GitHub repository and wants to keep installing from it, tell them what that takes: commit the config and `plugins/`, push, and update the plugin in each harness. Do not commit or push unless they ask.
+
+### 6. Confirm
 
 Tell the user what changed, in one line per role. Changes reach new sessions only: {{RESTART}}
 
-### 6. Offer a verification skill (optional)
+### 7. Offer a verification skill (optional)
 
 Check whether the project has a way to drive the real app for proof, such as a `verify-*` skill or an existing harness. If not, offer once: "want a project-local verification skill, so agents can drive the app the way a user does and prove changes work? I can generate one with `/create-verification-skill`." On yes, run that skill. On no, move on.
 
-### 7. Offer a formal verification skill (optional)
+### 8. Offer a formal verification skill (optional)
 
 Check whether the project already has a skill that runs a model checker, a proof, or another verifier against the code. If not, offer once: "want a formal verification skill, so agents can prove a key property of your code holds in every case in scope? I can generate one with `/create-formal-verification-skill`." On yes, run that skill. On no, move on.

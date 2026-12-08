@@ -22,6 +22,10 @@ const entries = (dir) => (existsSync(dir) ? readdirSync(dir).map((name) => ({ na
  *   with no path. A skill that says "run `how`" then names something the model cannot find. So
  *   every sibling skill is given by absolute path.
  * - The model slugs pstack defaults to (Claude, Gemini) are not offered here.
+ *
+ * It has no `anchor`, so its tree is built for this machine and is not served by a marketplace:
+ * T3 Code's skill picker reads `~/.cursor/skills` only, and bare text has no folder for a relative
+ * path to start from.
  */
 export default {
   id: "grok-build",
@@ -30,7 +34,7 @@ export default {
   userCommand: (name) => `/${name}`,
 
   runSkill: (shown, refs, ctx) =>
-    `**Other pstack skills** named below (${shown}) are files at \`${ctx.root}/skills/<name>/SKILL.md\`. Run one by reading that file in full with the \`Read\` tool, for example \`${ctx.skillPath(refs[0])}\`, and following it. Never answer from what you assume a skill says. ${MUST_RUN} These skills are hidden from your skill catalog on purpose, so a missing catalog entry does not mean a skill is absent. A subagent runs a skill the same way, so put the path in its brief.`,
+    `**Other pstack skills** named below (${shown}) are files at \`${ctx.skillPath("<name>")}\`. Run one by reading that file in full with the \`Read\` tool, for example \`${ctx.skillPath(refs[0])}\`, and following it. Never answer from what you assume a skill says. ${MUST_RUN} These skills are hidden from your skill catalog on purpose, so a missing catalog entry does not mean a skill is absent. A subagent runs a skill the same way, so put the path in its brief.`,
 
   /** Cursor frontmatter is this harness's own dialect, so it stays as upstream wrote it. */
   frontmatter: (fields) => fields,
@@ -67,7 +71,7 @@ export default {
     watchPr: null,
     imageGen: null,
     teamKit: (ctx) =>
-      `\`deslop\`, \`control-ui\`, and \`control-cli\` are bundled with this install, not loaded from the \`cursor-team-kit\` plugin. Run them like any other pstack skill, by reading \`${ctx.root}/skills/<name>/SKILL.md\`.`,
+      `\`deslop\`, \`control-ui\`, and \`control-cli\` are bundled with this install, not loaded from the \`cursor-team-kit\` plugin. Run them like any other pstack skill, by reading \`${ctx.skillPath("<name>")}\`.`,
     visualize: "use the `visualize` skill only if your catalog lists it. Otherwise draw with Mermaid.",
     createSkill: null,
   },
@@ -88,7 +92,7 @@ export default {
 
   rootFiles: () => [],
 
-  placeholders: (ctx) => ({ ...basePlaceholders(ctx, REPO), SETUP: "/setup-pstack", RESTART: "Start a new Grok Build thread." }),
+  placeholders: (ctx) => ({ ...basePlaceholders(ctx), RESTART: "Start a new Grok Build thread.", CLONE: `This install was built from the clone at \`${REPO}\`.` }),
 
   invariants: () => [],
 

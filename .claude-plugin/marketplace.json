@@ -1,0 +1,16 @@
+{
+  "name": "pstack-multi-harness",
+  "owner": {
+    "name": "pstack-multi-harness"
+  },
+  "metadata": {
+    "description": "pstack by Lauren Tan, compiled for Claude Code. Source: https://github.com/tarasmychats/pstack-multi-harness"
+  },
+  "plugins": [
+    {
+      "name": "pstack",
+      "source": "./plugins/claude-code",
+      "description": "pstack by Lauren Tan, compiled for Claude Code"
+    }
+  ]
+}

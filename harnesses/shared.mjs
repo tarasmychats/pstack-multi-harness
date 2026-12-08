@@ -25,7 +25,7 @@ export const withoutCursorKeys = (fields) => ["icon", "color"].reduce((next, key
 
 export const pluginManifest = (ctx, extra = {}) => ({
   name: "pstack",
-  version: ctx.upstream.pstackVersion,
+  version: ctx.version,
   description: `pstack ${ctx.upstream.pstackVersion} by Lauren Tan, compiled for ${ctx.harness.title} by pstack-multi-harness.`,
   author: { name: "Lauren Tan" },
   homepage: "https://github.com/cursor/plugins/tree/main/pstack",
@@ -33,12 +33,7 @@ export const pluginManifest = (ctx, extra = {}) => ({
   ...extra,
 });
 
-/** Values an overlay skill can interpolate as `{{KEY}}`. */
-export const basePlaceholders = (ctx, repo) => ({
-  HARNESS: ctx.harness.title,
-  ROOT: ctx.root,
-  REPO: repo,
-  MODELS: ctx.modelsPath,
-  CONFIG: `${repo}/config/pstack.config.json`,
-  INSTALL: `node ${repo}/bin/pstack.mjs install`,
-});
+export const SOURCE = "https://github.com/tarasmychats/pstack-multi-harness";
+
+/** Values an overlay skill can interpolate as `{{KEY}}`. None of them is a path on this machine. */
+export const basePlaceholders = (ctx) => ({ HARNESS: ctx.harness.title, MODELS: ctx.modelsPath, SOURCE });

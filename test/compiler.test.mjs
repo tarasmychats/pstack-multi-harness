@@ -2,17 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HARNESSES } from "../harnesses/index.mjs";
 import { ORCHESTRATORS } from "../orchestrators/index.mjs";
-import { buildAll, loadConfig } from "../src/build.mjs";
+import { posix } from "node:path";
+import { buildAll, loadConfig, machinePaths } from "../src/build.mjs";
 import { LEXICON_IDS, detectTerms } from "../src/lexicon.mjs";
 import { panels } from "../src/models.mjs";
 import { rewriteUserCommands, skillRefs } from "../src/refs.mjs";
 import { makeContext, renderTree } from "../src/render.mjs";
 import { loadSource } from "../src/source.mjs";
-import { emitFrontmatter, field, parseFrontmatter } from "../src/util.mjs";
+import { REPO, emitFrontmatter, field, parseFrontmatter } from "../src/util.mjs";
 
 const source = loadSource();
 const config = loadConfig();
-const builds = Object.fromEntries(buildAll({ distRoot: "/opt/pstack", config, source }).map((build) => [build.harness.id, build]));
+const builds = Object.fromEntries(buildAll({ outRoot: "/opt/pstack", config, source }).map((build) => [build.harness.id, build]));
 const read = (id, path) => builds[id].files.get(path).bytes.toString("utf8");
 const names = new Set(source.skills.keys());
 
@@ -44,7 +45,7 @@ test("every harness maps the whole Cursor vocabulary and renders clean", () => {
 
 test("a harness that leaves a Cursor name unmapped fails the build", () => {
   const { task, ...dialect } = HARNESSES.codex.dialect;
-  const ctx = makeContext({ harness: { ...HARNESSES.codex, dialect }, orchestrator: ORCHESTRATORS.none, config, root: "/x", trees: {}, source });
+  const ctx = makeContext({ harness: { ...HARNESSES.codex, dialect }, orchestrator: ORCHESTRATORS.none, config, root: "/x", peers: HARNESSES, source });
   assert.ok(renderTree(ctx, source).problems.some((problem) => problem.includes('no dialect entry for "task"')));
 });
 
@@ -52,7 +53,7 @@ test("a patch whose upstream sentence changed fails the build", () => {
   const drifted = loadSource();
   const how = drifted.skills.get("how");
   how.files.set("SKILL.md", { ...how.files.get("SKILL.md"), bytes: Buffer.from(how.files.get("SKILL.md").bytes.toString("utf8").replace("Spawn one Task subagent", "Start a Task subagent")) });
-  const ctx = makeContext({ harness: HARNESSES.codex, orchestrator: ORCHESTRATORS.none, config, root: "/x", trees: {}, source: drifted });
+  const ctx = makeContext({ harness: HARNESSES.codex, orchestrator: ORCHESTRATORS.none, config, root: "/x", peers: HARNESSES, source: drifted });
   assert.ok(renderTree(ctx, drifted).problems.some((problem) => problem.includes("patch how-spawn")));
 });
 
@@ -68,13 +69,70 @@ test("Claude Code: no skill is slash-only, and one skill runs another through th
   }
 });
 
-test("Codex and Grok Build: a named skill is an absolute path to a file that exists in the tree", () => {
+test("Codex and Grok Build: a named skill is a path to a file that exists in the tree", () => {
   for (const id of ["codex", "grok-build"]) {
-    const teach = read(id, "skills/teach/SKILL.md");
     for (const callee of ["how", "why", "unslop"]) assert.ok(builds[id].files.has(`skills/${callee}/SKILL.md`));
-    assert.ok(teach.includes(`/opt/pstack/${id}/skills/how/SKILL.md`), `${id} teach names how by path`);
-    assert.ok(teach.includes("`how`, `why`, `unslop`"));
+    assert.ok(read(id, "skills/teach/SKILL.md").includes("`how`, `why`, `unslop`"));
   }
+  assert.ok(read("grok-build", "skills/teach/SKILL.md").includes("for example `/opt/pstack/dist/grok-build/skills/how/SKILL.md`"), "absolute: T3 Code hands Grok Build a skill with no path");
+  const teach = read("codex", "skills/teach/SKILL.md");
+  assert.ok(teach.includes("for example `../how/SKILL.md`"), "relative to the file that names it");
+  assert.match(teach, /\*\*Paths in these notes\*\* are relative to the folder this file is in/);
+});
+
+/** Paths a rendered file names for the model to open, resolved against the tree. */
+function namedPaths(id, path) {
+  const body = read(id, path);
+  const relative = [...body.matchAll(/[`\s]((?:\.\.?\/)+[\w./-]+\.md)/g)].map((match) => posix.normalize(posix.join(posix.dirname(path), match[1])));
+  const anchored = [...body.matchAll(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]+\.md)/g)].map((match) => match[1]);
+  return { relative, anchored };
+}
+
+test("a portable tree names no path of the machine that built it, and every path it names exists", () => {
+  const elsewhere = Object.fromEntries(buildAll({ outRoot: "/srv/other", config, source }).map((build) => [build.harness.id, build]));
+  for (const id of ["claude-code", "codex"]) {
+    assert.equal(builds[id].portable, true);
+    let named = 0;
+    for (const [path, file] of builds[id].files) {
+      assert.ok(file.bytes.equals(elsewhere[id].files.get(path).bytes), `${id}:${path} renders the same wherever it is built`);
+      if (!path.endsWith(".md")) continue;
+      const { relative, anchored } = namedPaths(id, path);
+      for (const target of [...relative, ...anchored]) {
+        named += 1;
+        assert.ok(builds[id].files.has(target), `${id}:${path} names ${target}, which is not in the tree`);
+      }
+      // Claude Code fills the variable in only where it loads the text itself.
+      if (anchored.length) assert.match(path, /^(skills\/[^/]+\/SKILL|agents\/[^/]+)\.md$/, `${id}:${path}`);
+    }
+    assert.ok(named > 20, `${id} names paths (${named})`);
+  }
+  assert.deepEqual(namedPaths("codex", "skills/teach/SKILL.md").relative.includes("skills/how/SKILL.md"), true);
+  assert.equal(builds["grok-build"].portable, false);
+  assert.match(machinePaths(new Map([["a.md", { bytes: Buffer.from(`see ${REPO}/x`) }]]), [REPO])[0], /a\.md: names .* so the tree is not portable/);
+  assert.deepEqual(machinePaths(builds.codex.files, [REPO, "/opt/pstack"]), []);
+});
+
+test("a plugin's version names its content, so a harness that caches by version sees every change", () => {
+  const version = JSON.parse(read("claude-code", ".claude-plugin/plugin.json")).version;
+  assert.match(version, new RegExp(`^${source.upstream.pstackVersion.replaceAll(".", "\\.")}\\+[0-9a-f]{8}$`));
+  assert.equal(version, builds["claude-code"].version);
+  assert.match(JSON.parse(read("codex", ".codex-plugin/plugin.json")).version, /\+[0-9a-f]{8}$/);
+  const changed = structuredClone(config);
+  changed.harnesses["claude-code"].roles["bug-fix"] = "sonnet low";
+  const rebuilt = buildAll({ outRoot: "/opt/pstack", config: changed, source }).find((build) => build.harness.id === "claude-code");
+  assert.notEqual(rebuilt.version, version, "one changed role is a new version");
+});
+
+test("a remote seat names the skill in the other harness's own form, not a folder on this machine", () => {
+  const roles = read("claude-code", "pstack-models.md");
+  assert.match(roles, /"providerInstanceId": "codex".*a skill is named to it as `\$pstack:<name>`/);
+  assert.match(roles, /"providerInstanceId": "cursor".*a skill is named to it as `\/<name>`/);
+});
+
+test("an overlay placeholder no harness defines fails the build", () => {
+  const { placeholders, ...rest } = HARNESSES.codex;
+  const ctx = makeContext({ harness: { ...rest, placeholders: () => ({}) }, orchestrator: ORCHESTRATORS.none, config, root: "/x", peers: HARNESSES, source });
+  assert.ok(renderTree(ctx, source).problems.some((problem) => problem.includes("no placeholder {{SOURCE}}")));
 });
 
 test("slash-only survives in each harness's own terms", () => {
@@ -127,7 +185,7 @@ test("no relative link leaves the rendered tree", () => {
 });
 
 test("rendering is deterministic", () => {
-  const again = buildAll({ distRoot: "/opt/pstack", config, source });
+  const again = buildAll({ outRoot: "/opt/pstack", config, source });
   for (const build of again) {
     for (const [path, file] of build.files) assert.ok(file.bytes.equals(builds[build.harness.id].files.get(path).bytes), `${build.harness.id}:${path}`);
   }

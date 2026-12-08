@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { LEXICON, detectTerms, unexplainedCursorMentions } from "./lexicon.mjs";
 import { modelsFile } from "./models.mjs";
@@ -9,25 +10,52 @@ const LINK = /\]\(([^)\s]+)\)/g;
 const text = (value) => ({ bytes: Buffer.from(value), executable: false });
 const resolveNote = (note, ctx) => (typeof note === "function" ? note(ctx) : note);
 
+/** What every file of one harness renders with. `root` is where the tree lives on this machine. */
+export function makeContext({ harness, orchestrator, config, root, peers, source }) {
+  return { harness, orchestrator, config, root, peers, names: new Set(source.skills.keys()), upstream: source.upstream };
+}
+
 /**
- * Everything a harness or a patch needs to name a path. `root` is where the rendered tree will
- * live on this machine. Paths are baked in as absolute because two of the three harnesses can hand
- * the model a skill's text with no location attached.
+ * The context one file renders with: how that file names another path in the tree.
+ *
+ * A harness with no `anchor` gets absolute paths under `root`, so its tree is valid only where it
+ * was built. That is for a harness that can hand the model a skill's text with no location attached.
+ * A portable harness answers `anchor(file)` with a prefix the harness itself resolves when it loads
+ * the file, or with `null`, and then a path is written relative to the file. Neither depends on
+ * where the tree is installed, so such a tree can be committed and served by a marketplace.
  */
-export function makeContext({ harness, orchestrator, config, root, trees, source }) {
+export function scoped(ctx, file) {
+  const anchor = ctx.harness.anchor ? ctx.harness.anchor(file) : ctx.root;
+  const relative = anchor === null;
+  const to = (target) => (relative ? posix.relative(posix.dirname(file), target) || "." : [anchor, target].filter(Boolean).join("/"));
   return {
-    harness,
-    orchestrator,
-    config,
-    root,
-    trees,
-    names: new Set(source.skills.keys()),
-    upstream: source.upstream,
-    skillDir: (name) => `${root}/skills/${name}`,
-    skillPath: (name) => `${root}/skills/${name}/SKILL.md`,
-    agentPath: (name) => `${root}/agents/${name}.md`,
-    modelsPath: `${root}/pstack-models.md`,
+    ...ctx,
+    file,
+    relative,
+    root: to(""),
+    skillDir: (name) => to(`skills/${name}`),
+    skillPath: (name) => to(`skills/${name}/SKILL.md`),
+    agentPath: (name) => to(`agents/${name}.md`),
+    modelsPath: to("pstack-models.md"),
+    /** A path as a sentence of this file states it. */
+    here: (path) => (relative ? `\`${path}\` (relative to this file's folder)` : `\`${path}\``),
+    /** A path as it goes into a subagent's brief, where "relative to this file" means nothing. */
+    inBrief: (path) => (relative ? `<absolute path of ${path}>` : path),
   };
+}
+
+/** A relative path a note names: `../x`, `./x`, `..`, or `.` at the start of a code span or after a space in one. */
+const RELATIVE_PATH = /[`\s]\.\.?(\/|`)/;
+
+/**
+ * A short name for exactly this content. It is the build part of the plugin's version: Claude Code
+ * serves an installed plugin from its cache until the version string changes, so a version that
+ * stayed the same across a commit would leave every install on the old text.
+ */
+function contentId(files) {
+  const hash = createHash("sha256");
+  for (const path of [...files.keys()].sort()) hash.update(`${path}\0${files.get(path).executable ? "x" : "-"}\0`).update(files.get(path).bytes);
+  return hash.digest("hex").slice(0, 8);
 }
 
 /** Applies each patch for this file. A patch whose anchor is not there exactly once is a problem. */
@@ -79,8 +107,8 @@ function notesBlock({ path, body, skill, isSkillFile, ctx }) {
   const rows = [];
   const refs = skillRefs(body, ctx.names, skill?.name);
   // A skill with files of its own needs its folder stated: T3 Code delivers an invoked skill to Grok Build as bare text.
-  if (isSkillFile && skill.files.size > 1) {
-    rows.push(`**This file** is \`${ctx.root}/${path}\`. Relative paths below resolve from its folder, \`${ctx.root}/${posix.dirname(path)}\`.`);
+  if (isSkillFile && skill.files.size > 1 && !ctx.relative) {
+    rows.push(`**This file** is \`${ctx.skillPath(skill.name)}\`. Relative paths below resolve from its folder, \`${ctx.skillDir(skill.name)}\`.`);
   }
   if (refs.length > 0) rows.push(harness.runSkill(listNames(refs), refs, ctx));
 
@@ -95,6 +123,9 @@ function notesBlock({ path, body, skill, isSkillFile, ctx }) {
   }
   for (const [note, labels] of byNote) rows.push(`**${labels.join(", ")}** → ${note}`);
   if (rows.length === 0) return "";
+  if (ctx.relative && rows.some((row) => RELATIVE_PATH.test(row))) {
+    rows.unshift("**Paths in these notes** are relative to the folder this file is in, which you know from the path you loaded it by. Make a path absolute before you put it in a subagent's brief.");
+  }
 
   return [
     `<!-- Generated by pstack-multi-harness for ${harness.title}. Edit harnesses/${harness.id}.mjs, not this block. -->`,
@@ -115,14 +146,21 @@ function inject(body, block) {
   return `${block}\n\n${body.replace(/^\n+/, "")}`;
 }
 
-function renderMarkdown({ path, source, skill, known, ctx, problems }) {
+function renderMarkdown({ path, source, skill, known, ctx: tree, problems }) {
+  const ctx = scoped(tree, path);
   const isSkillFile = path.endsWith("/SKILL.md");
   const { fields, body: rawBody } = isSkillFile ? parseFrontmatter(source) : { fields: [], body: source };
   if (isSkillFile && field(fields, "name") !== skill.name) {
     problems.push(`${path}: frontmatter name ${JSON.stringify(field(fields, "name") ?? "")} is not its folder name`);
   }
   let body = applyPatches(path, rawBody, ctx, problems);
-  if (skill?.origin === "overlay") body = body.replace(/\{\{(\w+)\}\}/g, (whole, key) => ctx.harness.placeholders(ctx)[key] ?? whole);
+  if (skill?.origin === "overlay") {
+    const values = ctx.harness.placeholders(ctx);
+    body = body.replace(/\{\{(\w+)\}\}/g, (whole, key) => {
+      if (!(key in values)) problems.push(`${path}: harnesses/${ctx.harness.id}.mjs has no placeholder ${whole}`);
+      return values[key] ?? whole;
+    });
+  }
   if (skill) body = fixLinks(path, body, skill, known, ctx, problems);
   body = rewriteUserCommands(body, ctx.names, ctx.harness.userCommand);
   if (skill?.origin !== "overlay") for (const line of unexplainedCursorMentions(body)) problems.push(`${path}: unmapped mention of Cursor: ${line.trim().slice(0, 140)}`);
@@ -162,13 +200,15 @@ export function renderTree(ctx, source) {
 
   for (const agent of source.agents.values()) {
     const { fields, body } = parseFrontmatter(agent.text);
-    const patched = applyPatches(`agents/${agent.name}.md`, body, ctx, problems);
+    const local = scoped(ctx, `agents/${agent.name}.md`);
+    const patched = applyPatches(local.file, body, local, problems);
     const commands = rewriteUserCommands(patched, ctx.names, ctx.harness.userCommand);
-    const noted = inject(commands, notesBlock({ path: `agents/${agent.name}.md`, body: commands, isSkillFile: false, ctx }));
+    const noted = inject(commands, notesBlock({ path: local.file, body: commands, isSkillFile: false, ctx: local }));
     for (const out of ctx.harness.agentFiles({ name: agent.name, fields, body: noted }, ctx)) files.set(out.path, text(out.text));
   }
 
-  files.set("pstack-models.md", text(modelsFile(ctx)));
-  for (const out of ctx.harness.rootFiles(ctx)) files.set(out.path, text(out.text));
-  return { files, problems };
+  files.set("pstack-models.md", text(modelsFile(scoped(ctx, "pstack-models.md"))));
+  const version = `${ctx.upstream.pstackVersion}+${contentId(files)}`;
+  for (const out of ctx.harness.rootFiles({ ...ctx, version })) files.set(out.path, text(out.text));
+  return { files, problems, version };
 }

@@ -7,7 +7,7 @@
  * the point: when upstream rewrites a patched sentence, the build says so instead of shipping the
  * Cursor wording. A harness with no entry in `replace` keeps the upstream sentence and its notes.
  */
-const readSkill = (name) => (ctx) => `\`${ctx.skillPath(name)}\``;
+const skillFile = (name) => (ctx) => ctx.here(ctx.skillPath(name));
 
 export const PATCHES = [
   {
@@ -30,10 +30,9 @@ export const PATCHES = [
     replace: {
       "claude-code": (ctx) =>
         `Bundled skills are plugin skills here: run one with the \`Skill\` tool as \`pstack:<name>\`. A \`pstack:poteto-agent\` subagent starts with this skill preloaded. This skill's folder is \`${ctx.skillDir("poteto-mode")}\`.`,
-      codex: (ctx) =>
-        `Bundled skills live at \`${ctx.root}/skills/<name>/SKILL.md\`. Put this file's absolute path, ${readSkill("poteto-mode")(ctx)}, in every \`poteto-agent\` prompt.`,
+      // Codex keeps upstream's sentence: its paths are relative to the file too.
       "grok-build": (ctx) =>
-        `Bundled skills live at \`${ctx.root}/skills/<name>/SKILL.md\`. Put this file's absolute path, ${readSkill("poteto-mode")(ctx)}, in every \`poteto-agent\` prompt.`,
+        `Bundled skills live at \`${ctx.skillPath("<name>")}\`. Put this file's absolute path, ${skillFile("poteto-mode")(ctx)}, in every \`poteto-agent\` prompt.`,
     },
   },
   {
@@ -43,7 +42,7 @@ export const PATCHES = [
     replace: {
       "claude-code": () => 'Spawn the `Agent` tool with `subagent_type: "pstack:comment-sicko"`.',
       codex: (ctx) =>
-        `Spawn an agent with \`spawn_agent\` whose \`message\` starts with the line \`Read ${ctx.agentPath("comment-sicko")} and follow it.\`, then collect its report with \`wait_agent\`.`,
+        `Spawn an agent with \`spawn_agent\` whose \`message\` starts with the line \`Read ${ctx.inBrief(ctx.agentPath("comment-sicko"))} and follow it.\`, then collect its report with \`wait_agent\`.`,
     },
   },
   {
@@ -54,9 +53,9 @@ export const PATCHES = [
       "claude-code": () =>
         "It is preloaded into your context as the skill `pstack:poteto-mode`. If it is not there, load it with the `Skill` tool as `pstack:poteto-mode` before any other work. If that fails, stop and tell your parent.",
       codex: (ctx) =>
-        `It is at ${readSkill("poteto-mode")(ctx)}. Read that path even when your parent gave you another one. If the file does not exist, stop and tell your parent.`,
+        `It is at ${skillFile("poteto-mode")(ctx)}. Read that path even when your parent gave you another one. If the file does not exist, stop and tell your parent.`,
       "grok-build": (ctx) =>
-        `It is at ${readSkill("poteto-mode")(ctx)}. Read that path even when your parent gave you another one. Your skill catalog hides this skill, so a missing catalog entry does not mean pstack is absent. If the file does not exist, stop and tell your parent.`,
+        `It is at ${skillFile("poteto-mode")(ctx)}. Read that path even when your parent gave you another one. Your skill catalog hides this skill, so a missing catalog entry does not mean pstack is absent. If the file does not exist, stop and tell your parent.`,
     },
   },
   {
@@ -65,8 +64,8 @@ export const PATCHES = [
     find: "Navigate to a leaf `principle-*` skill whenever you apply that principle.",
     replace: {
       "claude-code": () => "Load a leaf principle with the `Skill` tool as `pstack:principle-<title>` whenever you apply that principle.",
-      codex: (ctx) => `Read a leaf principle at \`${ctx.root}/skills/principle-<title>/SKILL.md\` whenever you apply that principle.`,
-      "grok-build": (ctx) => `Read a leaf principle at \`${ctx.root}/skills/principle-<title>/SKILL.md\` whenever you apply that principle.`,
+      codex: (ctx) => `Read a leaf principle at ${skillFile("principle-<title>")(ctx)} whenever you apply that principle.`,
+      "grok-build": (ctx) => `Read a leaf principle at ${skillFile("principle-<title>")(ctx)} whenever you apply that principle.`,
     },
   },
 ];

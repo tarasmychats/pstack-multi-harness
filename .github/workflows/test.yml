@@ -17,5 +17,6 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       # No dependencies to install. `check` renders every harness in memory and fails on any problem.
+      # `--plugins` also fails when the committed trees in plugins/ are not what the sources render to.
       - run: node --test test/*.test.mjs
-      - run: node bin/pstack.mjs check
+      - run: node bin/pstack.mjs check --plugins

@@ -1,13 +1,14 @@
 import { events, skillsInText } from "../e2e/run.mjs";
 import { cliJson, must } from "../src/install.mjs";
-import { REPO, field, setField } from "../src/util.mjs";
-import { MUST_RUN, basePlaceholders, common, isSlashOnly, pluginManifest, withoutCursorKeys } from "./shared.mjs";
+import { field, setField } from "../src/util.mjs";
+import { MUST_RUN, SOURCE, basePlaceholders, common, isSlashOnly, pluginManifest, withoutCursorKeys } from "./shared.mjs";
 
 const TITLE = "Claude Code";
 const MARKETPLACE = "pstack-multi-harness";
 const PLUGIN = `pstack@${MARKETPLACE}`;
 
 const GATE = "On request only.";
+const UPDATE = `For an install from GitHub, push and then run: claude plugin marketplace update ${MARKETPLACE} && claude plugin update ${PLUGIN}. To use this clone's tree, run: node bin/pstack.mjs install`;
 
 /** The first sentence, cut at a word when it runs long. */
 function gist(description, limit = 100) {
@@ -33,6 +34,13 @@ export default {
   title: TITLE,
 
   userCommand: (name) => `/pstack:${name}`,
+
+  /**
+   * Claude Code puts the plugin's folder in place of this variable when it loads a skill or a
+   * subagent. A file the model opens by itself, such as a playbook, gets no such help, so it names
+   * a path relative to its own folder.
+   */
+  anchor: (file) => (/^(skills\/[^/]+\/SKILL|agents\/[^/]+)\.md$/.test(file) ? "${CLAUDE_PLUGIN_ROOT}" : null),
 
   runSkill: (shown, refs) =>
     `**Other pstack skills** named below (${shown}) are plugin skills. Run one by calling the \`Skill\` tool with \`pstack:<name>\`, for example \`pstack:${refs[0]}\`. The call returns that skill's instructions. Follow them in full, and never answer from what you assume a skill says. ${MUST_RUN} A subagent runs a skill the same way, so name the skill in its brief.`,
@@ -109,7 +117,11 @@ export default {
 
   rootFiles: (ctx) => [{ path: ".claude-plugin/plugin.json", text: `${JSON.stringify(pluginManifest(ctx), null, 2)}\n` }],
 
-  placeholders: (ctx) => ({ ...basePlaceholders(ctx, REPO), SETUP: "/pstack:setup-pstack", RESTART: "Start a new Claude Code session, or run `/reload-plugins`." }),
+  placeholders: (ctx) => ({
+    ...basePlaceholders(ctx),
+    RESTART: "Start a new Claude Code session, or run `/reload-plugins`.",
+    CLONE: `Run \`claude plugin marketplace list --json\` and find the entry named \`${MARKETPLACE}\`. When its \`source\` is \`directory\`, its \`path\` is the clone. Otherwise this install came straight from GitHub and there is no clone yet: ask the user where to put one, and run \`git clone ${SOURCE}\` there.`,
+  }),
 
   /** What must hold in the rendered tree, beyond the checks every harness shares. */
   invariants(files) {
@@ -161,13 +173,16 @@ export default {
   },
 
   /**
-   * A user-scope plugin from a marketplace that is this repository. Claude Code keeps its own copy
-   * of the tree, so every install refreshes it.
+   * A user-scope plugin from a marketplace that is this clone. Claude Code keeps its own copy of
+   * the tree, so every install refreshes it. A marketplace of the same name that was added from
+   * GitHub is replaced: it would keep serving the published tree, not the one built here.
    */
   install: {
     apply({ repo }) {
-      const markets = cliJson("claude", ["plugin", "marketplace", "list", "--json"]) ?? [];
-      if (markets.some((market) => market.name === MARKETPLACE)) must("claude", ["plugin", "marketplace", "update", MARKETPLACE]);
+      const market = (cliJson("claude", ["plugin", "marketplace", "list", "--json"]) ?? []).find((entry) => entry.name === MARKETPLACE);
+      const local = market?.source === "directory" && market.path === repo;
+      if (market && !local) must("claude", ["plugin", "marketplace", "remove", MARKETPLACE]);
+      if (local) must("claude", ["plugin", "marketplace", "update", MARKETPLACE]);
       else must("claude", ["plugin", "marketplace", "add", repo]);
       if (installed().some((plugin) => plugin.id === PLUGIN && plugin.scope === "user")) must("claude", ["plugin", "uninstall", PLUGIN, "--scope", "user"]);
       must("claude", ["plugin", "install", PLUGIN, "--scope", "user"]);
@@ -185,28 +200,31 @@ export default {
       }
       return lines;
     },
-    status() {
+    status({ version }) {
       const plugins = installed();
       const mine = plugins.find((plugin) => plugin.id === PLUGIN);
       const others = plugins.filter((plugin) => plugin.id !== PLUGIN);
       return {
         installed: Boolean(mine),
         detail: mine ? `${PLUGIN} ${mine.version}, ${mine.scope} scope` : "not installed",
-        warnings: others.map(
-          (plugin) =>
-            `${plugin.id} is installed too (${plugin.scope} scope${plugin.projectPath ? `, ${plugin.projectPath}` : ""}). Two plugins named pstack answer to /pstack:<name> there. Remove the other one: ${plugin.projectPath ? `cd ${plugin.projectPath} && ` : ""}claude plugin uninstall ${plugin.id} --scope ${plugin.scope}`,
-        ),
+        warnings: [
+          ...(mine && mine.version !== version ? [`installed is ${mine.version}, and this clone builds ${version}. ${UPDATE}`] : []),
+          ...others.map(
+            (plugin) =>
+              `${plugin.id} is installed too (${plugin.scope} scope${plugin.projectPath ? `, ${plugin.projectPath}` : ""}). Two plugins named pstack answer to /pstack:<name> there. Remove the other one: ${plugin.projectPath ? `cd ${plugin.projectPath} && ` : ""}claude plugin uninstall ${plugin.id} --scope ${plugin.scope}`,
+          ),
+        ],
       };
     },
   },
 
   marketplace: MARKETPLACE,
   /** The marketplace file lives at the repo root and points at the rendered tree. */
-  repoFiles: (dist) => [
+  repoFiles: (tree) => [
     {
       path: ".claude-plugin/marketplace.json",
       text: `${JSON.stringify(
-        { name: MARKETPLACE, owner: { name: "pstack-multi-harness" }, plugins: [{ name: "pstack", source: `./${dist}/claude-code`, description: "pstack compiled for Claude Code" }] },
+        { name: MARKETPLACE, owner: { name: "pstack-multi-harness" }, metadata: { description: "pstack by Lauren Tan, compiled for Claude Code. Source: " + SOURCE }, plugins: [{ name: "pstack", source: `./${tree}`, description: "pstack by Lauren Tan, compiled for Claude Code" }] },
         null,
         2,
       )}\n`,

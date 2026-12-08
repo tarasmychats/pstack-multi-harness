@@ -66,10 +66,11 @@ test("the Codex observer counts skill files read from the tree and spawned agent
   const stdout = [
     item({ type: "command_execution", command: "cat /tree/skills/how/SKILL.md /tree/skills/why/SKILL.md" }),
     item({ type: "command_execution", command: "cat /elsewhere/skills/tdd/SKILL.md" }),
+    item({ type: "command_execution", command: "/bin/zsh -lc 'cat .agents/skills/unslop/SKILL.md'" }),
     item({ type: "collab_tool_call", tool: "spawn_agent" }),
     item({ type: "collab_tool_call", tool: "wait" }),
   ].join("\n");
   const seen = codex.e2e.observe(stdout, "/tree");
-  assert.deepEqual([...seen.loaded].sort(), ["how", "why"]);
+  assert.deepEqual([...seen.loaded].sort(), ["how", "unslop", "why"], "the tree, or the copy of it an e2e run puts in the project");
   assert.equal(seen.subagents, 1);
 });
