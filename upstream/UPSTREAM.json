@@ -3,5 +3,6 @@
   "commit": "ecaecf2a4bcdf75d2e0ebfcd3a20dcdbcb2320a8",
   "committed": "2026-12-07T18:08:01-08:00",
   "pstackVersion": "0.15.51",
-  "vendored": ["pstack/skills", "pstack/agents", "pstack/LICENSE", "pstack/README.md", "pstack/plugin.json", "cursor-team-kit/skills/{deslop,control-ui,control-cli}", "cursor-team-kit/LICENSE"]
+  "vendored": ["pstack/skills", "pstack/agents", "pstack/LICENSE", "pstack/README.md", "pstack/plugin.json", "cursor-team-kit/skills/{deslop,control-ui,control-cli}", "cursor-team-kit/LICENSE"],
+  "skipped": ["pstack/skills/statechart/scripts/test"]
 }

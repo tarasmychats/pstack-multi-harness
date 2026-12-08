@@ -19,6 +19,12 @@ const COPIES = [
   "cursor-team-kit/LICENSE",
 ];
 
+/**
+ * Left out of the copy: upstream's own tests for a skill's scripts. No skill names them, and they
+ * were two thirds of the files in every rendered tree.
+ */
+const SKIPPED = ["pstack/skills/statechart/scripts/test"];
+
 function git(args) {
   const run = spawnSync("git", args, { encoding: "utf8" });
   if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed:\n${run.stderr}`);
@@ -39,12 +45,14 @@ export function updateUpstream(ref = "main", repo = REPO) {
       rmSync(join(repo, "upstream", path), { recursive: true, force: true });
       cpSync(join(clone, path), join(repo, "upstream", path), { recursive: true });
     }
+    for (const path of SKIPPED) rmSync(join(repo, "upstream", path), { recursive: true, force: true });
     const after = {
       repository: URL,
       commit: git(["-C", clone, "rev-parse", "HEAD"]),
       committed: git(["-C", clone, "log", "-1", "--format=%cI"]),
       pstackVersion: JSON.parse(readFileSync(join(clone, "pstack/plugin.json"), "utf8")).version,
       vendored: before.vendored,
+      skipped: SKIPPED,
     };
     writeFileSync(join(repo, "upstream/UPSTREAM.json"), `${JSON.stringify(after, null, 2)}\n`);
     return { before, after };

@@ -116,7 +116,7 @@ The roles are compiled into the install, so a change means a new build: edit the
 ## How it works
 
 ```
-upstream/        pristine copy of pstack, pinned to one commit. Never edited.
+upstream/        copy of pstack, pinned to one commit, without the tests of the statechart scripts. Never edited.
 overlay/         skills that replace an upstream skill of the same name (setup-pstack)
 src/lexicon.mjs  the Cursor vocabulary: every name that means something only in Cursor
 harnesses/       one module per harness: what each name becomes there, and how to install
