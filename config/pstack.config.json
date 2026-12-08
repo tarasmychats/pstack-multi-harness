@@ -1,0 +1,45 @@
+{
+  "orchestrator": "t3code",
+  "budget": "large (xhigh)",
+  "harnesses": {
+    "claude-code": {
+      "enabled": true,
+      "t3": { "provider": "claudeAgent", "effortOption": "effort" },
+      "roles": {
+        "feature, refactoring": "opus xhigh",
+        "bug-fix": "opus xhigh",
+        "perf-issue": "opus xhigh",
+        "hillclimb": "opus xhigh",
+        "judgment and prose": "opus xhigh",
+        "swarm workers": "opus high"
+      },
+      "panelSeat": { "local": "fable high", "model": "claude-fable-5-2", "effort": "high" }
+    },
+    "codex": {
+      "enabled": true,
+      "t3": { "provider": "codex", "effortOption": "reasoningEffort" },
+      "roles": {
+        "feature, refactoring": "gpt-6.2-sol xhigh",
+        "bug-fix": "gpt-6.2-sol xhigh",
+        "perf-issue": "gpt-6.2-sol xhigh",
+        "hillclimb": "gpt-6.2-sol xhigh",
+        "judgment and prose": "gpt-6.2-sol xhigh",
+        "swarm workers": "gpt-6.2-sol high"
+      },
+      "panelSeat": { "local": "gpt-6.2-sol high", "model": "gpt-6.2-sol", "effort": "high" }
+    },
+    "grok-build": {
+      "enabled": true,
+      "t3": { "provider": "cursor", "effortOption": "reasoning_effort" },
+      "roles": {
+        "feature, refactoring": "grok-4.7-xhigh",
+        "bug-fix": "grok-4.7-xhigh",
+        "perf-issue": "grok-4.7-xhigh",
+        "hillclimb": "grok-4.7-xhigh",
+        "judgment and prose": "grok-4.7-xhigh",
+        "swarm workers": "grok-4.7-high"
+      },
+      "panelSeat": { "local": "grok-4.7-high", "model": "grok-4.7", "effort": "high" }
+    }
+  }
+}

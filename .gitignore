@@ -1,0 +1,9 @@
+# Rendered trees. They contain absolute paths, so they are built per machine.
+dist/
+# Marketplace manifests that point at dist/. `build` and `install` write them.
+.claude-plugin/
+.agents/
+# Logs and throwaway clones from `e2e`.
+e2e/.runs/
+node_modules/
+.DS_Store

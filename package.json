@@ -1,0 +1,23 @@
+{
+  "name": "pstack-multi-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "pstack by Lauren Tan, compiled for Claude Code, Codex, and Grok Build, with T3 Code as an optional orchestrator.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node bin/pstack.mjs build",
+    "check": "node bin/pstack.mjs check",
+    "test": "node --test test/",
+    "doctor": "node bin/pstack.mjs doctor",
+    "e2e": "node bin/pstack.mjs e2e"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tarasmychats/pstack-multi-harness.git"
+  },
+  "homepage": "https://github.com/tarasmychats/pstack-multi-harness#readme"
+}
